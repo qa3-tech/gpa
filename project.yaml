@@ -1,36 +1,43 @@
 project:
   name: gpa
-  language: c
-  standard: c23
+  language: [c]
 
 compiler:
   compiler_path: gcc-14
-  flags: ["-Wall", "-Wextra", "-Werror"]
+  flags: ["-std=c23", "-Wall", "-Wextra", "-Werror", "-pthread", "-MMD"]
   defines: []
 
 source_groups:
-  - name: vendor
-    source_dirs: ["vendor/testcracks-0.1.0/src"]
-    include_dirs: ["vendor/testcracks-0.1.0/include"]
-    flags: []
-    defines: []
+  - name: testcracks
+    source_dirs: ["vendor/testcracks-0.2.0/src/"]
+    include_dirs: ["vendor/testcracks-0.2.0/include/"]
 
   - name: tests
     source_dirs: ["tests/"]
-    include_dirs: ["include/", "vendor/testcracks-0.1.0/include"]
-    flags: []
-    defines: []
+    include_dirs: ["include/", "tests/", "vendor/testcracks-0.2.0/include/"]
+
+targets:
+  - name: testcracks
+    type: static
+    source_groups: [testcracks]
+
+  - name: test_gpa
+    source_groups: [tests]
+    link_targets: [testcracks]
 
 build:
-  output: "test_gpa"
-
+  output_dir: build
+  # Two things in tests/ are not part of test_gpa (see tests/main.c):
+  #   freestanding_link.c  no main; tests/freestanding_check.sh builds it alone
+  #   qemu_cortex_m/       bare-metal stub with its own Makefile
+  exclude_patterns: ["build/", ".git/", "qemu_cortex_m/", "freestanding_link.c"]
   linker:
-    flags: []
-
+    flags: ["-pthread", "-lm"] # TestCracks 0.2.0 needs threads and fabs
   modes:
     debug:
-      output_dir: "build"
-      output_name: "test_gpa"
-      source_groups: ["vendor", "tests"]
-      extra_flags: []
-      linker_flags: []
+      output_dir: build/debug
+      extra_flags: ["-O0", "-g"]
+    tsan:
+      output_dir: build/tsan
+      extra_flags: ["-O1", "-g", "-fsanitize=thread"]
+      linker_flags: ["-fsanitize=thread"]
